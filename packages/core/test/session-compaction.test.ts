@@ -503,10 +503,11 @@ it.effect("auto compaction estimates current content against the buffered prompt
       time: { created: 0 },
     })
     expect(SessionCompaction.estimateContext({ ...grown, messages: [...messages, user] })).toBe(96_000)
+    // Unsupported media counts as the diagnostic sent to the model, including the exact model and declared inputs.
     for (const [modalities, tokens, fallback] of [
-      [["text", "image"], 92_040, 1_520],
-      [["text", "pdf"], 93_042, 2_021],
-      [["text"], 89_082, 41],
+      [["text", "image"], 92_072, 1_536],
+      [["text", "pdf"], 93_072, 2_036],
+      [["text"], 89_138, 69],
     ] as const) {
       const selected = {
         ...grown,

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import path from "node:path"
 import { Message, ToolMessage, ToolResultPart, Media, UserMessage, TextPart } from "@opencode/ai/effect"
 import { boundMedia, unsupportedParts } from "@opencode/core/session/model-request"
+import { Model } from "@opencode/schema/model"
 
 const capabilities = (input: string[]) => ({ tools: true, input, output: ["text"] })
 
@@ -23,6 +24,39 @@ describe("SessionModelRequest.unsupportedParts", () => {
       TextPart.make('ERROR: Cannot read "logo.png" (this model does not support image input). Inform the user.'),
       TextPart.make('ERROR: Cannot read "document.pdf" (this model does not support pdf input). Inform the user.'),
     ])
+  })
+
+  test("reports the exact model entry and its effective inputs when an attachment is unsupported", () => {
+    const messages = [
+      Message.user([
+        TextPart.make("Describe this file"),
+        { type: "media", media: Media.base64("aGVsbG8=", "image/png"), filename: "logo.png" },
+      ]),
+    ]
+
+    expect(
+      unsupportedParts(
+        messages,
+        capabilities(["text"]),
+        "fixture",
+        "chat-completions",
+        Model.Ref.parse("fixture/CaseModel"),
+      )[0]?.content,
+    ).toEqual([
+      TextPart.make("Describe this file"),
+      TextPart.make(
+        'ERROR: Cannot read "logo.png" (model "fixture/CaseModel" does not support image input; declared input capabilities: ["text"]). Inform the user.',
+      ),
+    ])
+    expect(
+      unsupportedParts(
+        messages,
+        capabilities(["text", "image"]),
+        "fixture",
+        "chat-completions",
+        Model.Ref.parse("fixture/casemodel"),
+      ),
+    ).toBe(messages)
   })
 
   test("replaces unsupported media nested in tool results", () => {

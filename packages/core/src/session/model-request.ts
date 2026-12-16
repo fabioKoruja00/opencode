@@ -174,6 +174,7 @@ const unsupportedMedia = (
   capabilities: Model.Capabilities,
   provider: string | undefined,
   api: string | undefined,
+  ref: Model.Ref | undefined,
 ): MediaUpdate => {
   // Stored media can carry any case or parameters (MCP servers report them as-is), so classify the bare type.
   const declared = Mime.essence(media.mime)
@@ -194,9 +195,14 @@ const unsupportedMedia = (
     if (detected !== undefined) mime = detected
   }
   const apis = modality === "audio" ? AUDIO_APIS : modality === "video" ? VIDEO_APIS : undefined
+  const unsupportedModel = !capabilities.input.some((item) => item.startsWith(modality))
+  if (unsupportedModel && ref) {
+    const model = JSON.stringify(`${ref.providerID}/${ref.id}`)
+    const input = JSON.stringify(capabilities.input)
+    return `ERROR: Cannot read ${label} (model ${model} does not support ${modality} input; declared input capabilities: ${input}). Inform the user.`
+  }
   const unsupported =
-    !capabilities.input.some((item) => item.startsWith(modality)) ||
-    (apis !== undefined && api !== undefined && !apis.has(api))
+    unsupportedModel || (apis !== undefined && api !== undefined && !apis.has(api))
       ? modality
       : provider === "xai" && modality === "image" && !XAI_IMAGE_MIMES.has(mime)
         ? mime
@@ -321,7 +327,8 @@ export const unsupportedParts = (
   capabilities: Model.Capabilities,
   provider?: string,
   api?: string,
-) => replaceMedia(messages, (media) => unsupportedMedia(media, capabilities, provider, api))
+  ref?: Model.Ref,
+) => replaceMedia(messages, (media) => unsupportedMedia(media, capabilities, provider, api, ref))
 
 const mediaKind = (mime: string): MediaLimit.MediaKind | undefined => mimeToModality(Mime.essence(mime))
 
@@ -548,6 +555,7 @@ export const layer = Layer.effect(
             model.capabilities,
             model.model.provider,
             model.model.api.name,
+            model.ref,
           ),
           mediaLimits?.bounds(session.id, model),
         ),
